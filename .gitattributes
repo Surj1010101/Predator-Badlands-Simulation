@@ -1,0 +1,19 @@
+# Ensure consistent line endings
+* text=auto
+
+# Explicitly set for common file types
+*.py text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+
+# Allow binary files to remain untouched
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+
