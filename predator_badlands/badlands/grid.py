@@ -97,6 +97,72 @@ class ToroidalGrid:
         self._teleport_links: Dict[GridPosition, GridPosition] = {}
 
 
+    def wrap_position(self, position: GridPosition) -> GridPosition:
+        """
+        Wrap position around the toroidal grid.
+
+        Any numbers coordinates are accepted; they are converted to the
+        valid range [0, width-1] x [0, height-1] using modulo.
+        """
+        wrapped_x = position.x % self.width
+        wrapped_y = position.y % self.height
+        return GridPosition(x=wrapped_x, y=wrapped_y)
+
+    def _get_indices(self, position: GridPosition) -> tuple[int, int]:
+        """
+        Internal helper: convert an arbitrary position to valid indices,
+        applying toroidal wrapping.
+        """
+        wrapped = self.wrap_position(position)
+        return wrapped.x, wrapped.y
+
+
+    def get_cell(self, position: GridPosition) -> GridCell:
+        """
+        Return the cell at the given position, applying toroidal wrapping.
+        """
+        x, y = self._get_indices(position)
+        return self._cells[x][y]
+
+    def set_cell_type(self, position: GridPosition, cell_type: CellType) -> None:
+        """
+        Set the high-level type of the cell at the given position.
+        Does not changee existing occupants.
+        """
+        cell = self.get_cell(position)
+        cell.cell_type = cell_type
+
+    def clear_cell(self, position: GridPosition) -> None:
+        """
+        Reset the cell at the given position to EMPTY with no occupants.
+        """
+        cell = self.get_cell(position)
+        cell.cell_type = CellType.EMPTY
+        cell.occupants.clear()
+
+    def place_occupant(self, position: GridPosition, occupant: Any, cell_type: Optional[CellType] = None) -> None:
+        """
+        Place an object or agent into the cell at the position.
+
+        If 'cell_type' is there,the cell's type is updated to that
+        (for example placing Dek sets the cell to PREDATOR).
+        """
+        cell = self.get_cell(position)
+        cell.occupants.append(occupant)
+        if cell_type is not None:
+            cell.cell_type = cell_type
+
+    def remove_occupant(self, position: GridPosition, occupant: Any) -> None:
+        """
+        Remove a unquie occupant from the cell, if present.
+        """
+        cell = self.get_cell(position)
+        if occupant in cell.occupants:
+            cell.occupants.remove(occupant)
+
+
+
+
 
 
 
