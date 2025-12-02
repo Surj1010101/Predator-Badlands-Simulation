@@ -160,11 +160,65 @@ class ToroidalGrid:
         if occupant in cell.occupants:
             cell.occupants.remove(occupant)
 
+    def neighbours(self, position: GridPosition) -> Iterable[GridPosition]:
+        """Return the four wrapped orthogonal neighbours for a position."""
+        x, y = position.x, position.y
+        candidate_positions = [
+            GridPosition(x=x, y=y - 1),  # up
+            GridPosition(x=x, y=y + 1),  # down
+            GridPosition(x=x - 1, y=y),  # left
+            GridPosition(x=x + 1, y=y),  # right
+        ]
+        for pos in candidate_positions:
+            yield self.wrap_position(pos)
 
+    def random_empty_position(self) -> Optional[GridPosition]:
+        """Return a random empty cell, or None when all cells are occupied."""
+        empty_positions: List[GridPosition] = []
+        for x in range(self.width):
+            for y in range(self.height):
+                cell = self._cells[x][y]
+                if cell.is_empty():
+                    empty_positions.append(cell.position)
+        if not empty_positions:
+            return None
+        return self._rng.choice(empty_positions)
 
+    def add_teleport_link(self, source: GridPosition, target: GridPosition) -> None:
+        """Register a teleport link and mark the source as TELEPORT."""
+        wrapped_source = self.wrap_position(source)
+        wrapped_target = self.wrap_position(target)
+        self._teleport_links[wrapped_source] = wrapped_target
+        source_cell = self.get_cell(wrapped_source)
+        source_cell.cell_type = CellType.TELEPORT
 
+    def remove_teleport_link(self, source: GridPosition) -> None:
+        """Remove a teleport link starting at source, if one exists."""
+        wrapped_source = self.wrap_position(source)
+        self._teleport_links.pop(wrapped_source, None)
 
+    def teleport_destination(self, position: GridPosition) -> Optional[GridPosition]:
+        """Return the linked teleport target for a source cell, if any."""
+        wrapped = self.wrap_position(position)
+        return self._teleport_links.get(wrapped)
 
-
-
-
+    def __str__(self) -> str:
+        """Simple representation of the grid for debugging/CLI."""
+        type_to_char = {
+            CellType.EMPTY: ".",
+            CellType.PREDATOR: "P",
+            CellType.SYNTHETIC: "S",
+            CellType.WILDLIFE: "W",
+            CellType.ADVERSARY: "A",
+            CellType.TRAP: "T",
+            CellType.RESOURCE: "R",
+            CellType.TELEPORT: "O",
+        }
+        rows: List[str] = []
+        for y in range(self.height):
+            row_chars: List[str] = []
+            for x in range(self.width):
+                cell = self._cells[x][y]
+                row_chars.append(type_to_char.get(cell.cell_type, "?"))
+            rows.append("".join(row_chars))
+        return "\n".join(rows)
