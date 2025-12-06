@@ -23,9 +23,7 @@ class BaseAgent(ABC):
 
     @abstractmethod
     def to_state(self) -> AgentState:
-        """
-        Converts the agent to an AgentState snapshot.
-        """
+        """Converts the agent to an AgentState snapshot."""
         raise NotImplementedError
 
     def on_step_end(self, world_state: Any) -> None:
