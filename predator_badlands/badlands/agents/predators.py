@@ -179,6 +179,78 @@ class PredatorAgent(BaseAgent):
         if hasattr(target, "take_damage"):
             target.take_damage(damage)  #Ignore type checker: target may not define take_damage
 
+        # Carrying Thia
+        def start_carrying_thia(self, thia: "Thia") -> bool:
+            """
+            Start carrying Thia.
+
+            - Uses stamina (START_CARRY_COST).
+            - Marks Thia as being carried, so moving costs more.
+            - Thia stays in the same cell as the Predator.
+
+            Returns:
+                True if carrying started, otherwise False.
+            """
+
+            if self.carrying_thia:
+                return True  # already carrying or ifnothing to do
+
+            if not self.is_alive:
+                return False
+
+            if not self._spend_stamina(self.START_CARRY_COST):
+                return False
+
+            self.carrying_thia = True
+            self.carried_thia = thia
+            thia.position = self.position
+            return True
+
+        def stop_carrying_thia(self) -> None:
+            """
+            Stop carrying Thia.Thia remains at the Predator's current position.
+            """
+            self.carrying_thia = False
+            self.carried_thia = None
+
+
+
+     # Carrying Thia
+     def start_carrying_thia(self, thia: "Thia") -> bool:
+            """
+            Start carrying Thia.
+
+            - Uses stamina (START_CARRY_COST).
+            - Marks Thia as being carried, so moving costs more.
+            - Thia stays in the same cell as the Predator.
+
+            Returns:
+                True if carrying started, otherwise False.
+            """
+
+            if self.carrying_thia:
+                return True  # already carrying or ifnothing to do
+
+            if not self.is_alive:
+                return False
+
+            if not self._spend_stamina(self.START_CARRY_COST):
+                return False
+
+            self.carrying_thia = True
+            self.carried_thia = thia
+            thia.position = self.position
+            return True
+
+        def stop_carrying_thia(self) -> None:
+            """
+            Stop carrying Thia.Thia remains at the Predator's current position.
+            """
+            self.carrying_thia = False
+            self.carried_thia = None
+
+
+
 
 
 
