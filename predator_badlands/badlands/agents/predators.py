@@ -159,6 +159,30 @@ class PredatorAgent(BaseAgent):
 
 
 
+    #combat
+    def attack(self, target: "PredatorAgent | Any", damage: int = 10) -> bool:
+        """
+        Attack a target.
+
+        - Uses stamina (ATTACK_COST).
+        - If there is enough stamina, deal `damage` to the target (if it supports take_damage()).
+        - Returns True if the attack happened, otherwise False.
+        """
+
+        if not self.is_alive:
+            return False
+
+        if not self._spend_stamina(self.ATTACK_COST):
+            return False
+
+        #only deal damage if the target supports take_damage()
+        if hasattr(target, "take_damage"):
+            target.take_damage(damage)  #Ignore type checker: target may not define take_damage
+
+
+
+
+
 
 
 
