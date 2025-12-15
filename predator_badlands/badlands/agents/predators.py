@@ -249,6 +249,83 @@ class PredatorAgent(BaseAgent):
             self.carrying_thia = False
             self.carried_thia = None
 
+            # Predator roles
+
+    class Dek(PredatorAgent):
+        """
+        Dek is the main Predator (player-controlled agent).
+        - Moves to adjacent cells.
+        - Can attack creatures and clan members.
+        - Can collect trophies to gain strength and honor.
+        - Can carry Thia, which makes movement cost more stamina.
+        """
+
+        def __init__(self, position: GridPosition) -> None:
+            super().__init__(name="Dek", position=position)
+
+        def collect_trophy(self, honour_gain: int = 2, stamina_gain: int = 5) -> None:
+            """
+            Claim a trophy after a hunt or victory.
+            This increases honor and may also restore some stamina.
+            """
+
+            self.gain_honour(honour_gain)
+            self.restore_stamina(stamina_gain)
+
+    class Father(PredatorAgent):
+        """
+        Dek’s father is a powerful Predator who enforces the clan code.
+        In the full system,he can:
+        - patrol,
+        - pursue Dek,
+        - challenge Dek,
+        - approve or reject Dek’s actions based on the Yautja Clan Code.
+        """
+
+        def __init__(self, position: GridPosition) -> None:
+            super().__init__(name="Father", position=position)
+            # Expectation of Dek's honour level; simple heuristic.
+            self.expected_min_honour: int = 0
+
+        def approves_dek_action(self, dek: Dek) -> bool:
+            """
+            Temporary rule: approve Dek only if his honor is above a set threshold.
+            Later,replace this with a full Yautja Clan Code check using an HonourSystem.
+            """
+
+            return dek.stats.honour >= self.expected_min_honour
+
+    class Brother(PredatorAgent):
+        """
+        Dek's brother:rival or ally.
+
+        Can:
+        - patrol,
+        - pursue Dek if his honor drops too low,
+        - challenge Dek.
+        """
+
+        def __init__(self, position: GridPosition) -> None:
+            super().__init__(name="Brother", position=position)
+            self.challenge_honour_threshold: int = -5
+
+        def should_challenge_dek(self, dek: Dek) -> bool:
+            """
+            Decide whether to challenge Dek based on his honor.
+            If Dek’s honor is below a set threshold, the brother becomes hostile.
+            """
+
+            return dek.stats.honour < self.challenge_honour_threshold
+
+    class ClanMember(PredatorAgent):
+        """
+        Generic clan member.
+
+        Used to populate patrol routes, trials, and encounters.
+        """
+
+        def __init__(self, name: str, position: GridPosition) -> None:
+            super().__init__(name=name, position=position)
 
 
 
