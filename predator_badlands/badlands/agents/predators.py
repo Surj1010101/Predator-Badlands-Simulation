@@ -105,6 +105,59 @@ class PredatorAgent(BaseAgent):
         new_stamina = self.stats.stamina + max(0, amount)
         self.stats.stamina = min(self.stats.max_stamina, new_stamina)
 
+        # movement
+        def movement_cost(self) -> int:
+            """
+            Return the stamina cost for one move.
+            Moving uses stamina. If Dek is carrying Thia,the move costs extra stamina.
+            """
+            cost = self.BASE_MOVE_COST
+            if self.carrying_thia:
+                cost += self.CARRY_THIA_EXTRA_MOVE_COST
+            return cost
+
+        def move(self, grid: ToroidalGrid, direction: MoveDirection) -> bool:
+            """
+            Move this Predator one cell in the given direction.
+            - The Predator can only move to a neighbor (adjacent) cell.
+            - The grid wraps around at the edges (toroidal).
+            - Moving uses stamina (see movement_cost()).
+            - If the Predator has no stamina for the move, or is dead, it does not move.
+
+            Returns:
+            True if the move happened, otherwise False.
+            """
+            if not self.is_alive:
+                return False
+
+            cost = self.movement_cost()
+            if not self._spend_stamina(cost):
+                return False
+
+            dx, dy = 0, 0
+            if direction == MoveDirection.UP:
+                dy = -1
+            elif direction == MoveDirection.DOWN:
+                dy = 1
+            elif direction == MoveDirection.LEFT:
+                dx = -1
+            elif direction == MoveDirection.RIGHT:
+                dx = 1
+
+            target = grid.wrap_position(
+                GridPosition(self.position.x + dx, self.position.y + dy)
+            )
+
+            # update position
+            self.position = target
+
+            # If carrying Thia keep Thia in the same cell
+            if self.carrying_thia and self.carried_thia is not None:
+                self.carried_thia.position = target
+
+            return True
+
+
 
 
 
