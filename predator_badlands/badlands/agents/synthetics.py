@@ -69,7 +69,80 @@ class SyntheticAndroid(BaseAgent):
         self.stats = SyntheticStats()
         self.objective = objective
 
-        # Movement
+        # Movement capability
         self.can_move_independently: bool = True
         self.supported_by: Optional[str] = None
+
+
+
+
+    #state and resources
+    def to_state(self) -> AgentState:
+        """
+        For uniform logging, we map:
+        - stamina <- energy
+        - honour <- 0 (not applicable)
+        """
+        return AgentState(
+            name=self.name,
+            health=self.stats.health,
+            stamina=self.stats.energy,
+            honour=0,
+            position=self.position,
+        )
+
+    @property
+    def is_functional(self) -> bool:
+        return self.stats.functional and self.stats.health > 0
+
+    def _spend_energy(self, amount: int) -> bool:
+        if amount <= 0:
+            return True
+        if self.stats.energy < amount:
+            return False
+        self.stats.energy -= amount
+        return True
+
+    def take_damage(self, amount: int) -> None:
+        self.stats.health = max(0, self.stats.health - max(0, amount))
+        if self.stats.health == 0:
+            self.stats.functional = False
+
+    def restore_energy(self, amount: int) -> None:
+        self.stats.energy = min(self.stats.max_energy, self.stats.energy + max(0, amount))
+
+
+    #support like carrying hooks
+    def set_supported_by(self, supporter_name: str) -> None:
+        """
+        Mark the synthetic as support like carried by Dek.
+        """
+        self.supported_by = supporter_name
+
+    def clear_support(self) -> None:
+        self.supported_by = None
+
+
+
+    #movement if its restricted
+    def move(self, grid: ToroidalGrid, new_position: GridPosition) -> bool:
+        """
+        Move the synthetic.
+
+        If it can’t move by itself and has no support, the move fails.
+        (Meets:“may be unable to move without support.”)
+        """
+
+        if not self.is_functional:
+            return False
+
+        if not self.can_move_independently and self.supported_by is None:
+            return False
+
+        if not self._spend_energy(self.BASE_MOVE_COST):
+            return False
+
+        self.position = grid.wrap_position(new_position)
+        return True
+
 
