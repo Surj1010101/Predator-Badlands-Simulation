@@ -105,57 +105,59 @@ class PredatorAgent(BaseAgent):
         new_stamina = self.stats.stamina + max(0, amount)
         self.stats.stamina = min(self.stats.max_stamina, new_stamina)
 
-        # movement
-        def movement_cost(self) -> int:
-            """
-            Return the stamina cost for one move.
-            Moving uses stamina. If Dek is carrying Thia,the move costs extra stamina.
-            """
-            cost = self.BASE_MOVE_COST
-            if self.carrying_thia:
-                cost += self.CARRY_THIA_EXTRA_MOVE_COST
-            return cost
 
-        def move(self, grid: ToroidalGrid, direction: MoveDirection) -> bool:
-            """
-            Move this Predator one cell in the given direction.
-            - The Predator can only move to a neighbor (adjacent) cell.
-            - The grid wraps around at the edges (toroidal).
-            - Moving uses stamina (see movement_cost()).
-            - If the Predator has no stamina for the move, or is dead, it does not move.
 
-            Returns:
-            True if the move happened, otherwise False.
-            """
-            if not self.is_alive:
-                return False
+    #movement
+    def movement_cost(self) -> int:
+        """
+        Return the stamina cost for one move.
+        Moving uses stamina. If Dek is carrying Thia,the move costs extra stamina.
+        """
+        cost = self.BASE_MOVE_COST
+        if self.carrying_thia:
+            cost += self.CARRY_THIA_EXTRA_MOVE_COST
+        return cost
 
-            cost = self.movement_cost()
-            if not self._spend_stamina(cost):
-                return False
+    def move(self, grid: ToroidalGrid, direction: MoveDirection) -> bool:
+        """
+        Move this Predator one cell in the given direction.
+        - The Predator can only move to a neighbor (adjacent) cell.
+        - The grid wraps around at the edges (toroidal).
+        - Moving uses stamina (see movement_cost()).
+        - If the Predator has no stamina for the move, or is dead, it does not move.
 
-            dx, dy = 0, 0
-            if direction == MoveDirection.UP:
-                dy = -1
-            elif direction == MoveDirection.DOWN:
-                dy = 1
-            elif direction == MoveDirection.LEFT:
-                dx = -1
-            elif direction == MoveDirection.RIGHT:
-                dx = 1
+        Returns:
+        True if the move happened, otherwise False.
+        """
+        if not self.is_alive:
+            return False
 
-            target = grid.wrap_position(
-                GridPosition(self.position.x + dx, self.position.y + dy)
-            )
+        cost = self.movement_cost()
+        if not self._spend_stamina(cost):
+            return False
 
-            # update position
-            self.position = target
+        dx, dy = 0, 0
+        if direction == MoveDirection.UP:
+            dy = -1
+        elif direction == MoveDirection.DOWN:
+            dy = 1
+        elif direction == MoveDirection.LEFT:
+            dx = -1
+        elif direction == MoveDirection.RIGHT:
+            dx = 1
 
-            # If carrying Thia keep Thia in the same cell
-            if self.carrying_thia and self.carried_thia is not None:
-                self.carried_thia.position = target
+        target = grid.wrap_position(
+            GridPosition(self.position.x + dx, self.position.y + dy)
+        )
 
-            return True
+        #update position
+        self.position = target
+
+        #If carrying Thia keep Thia in the same cell
+        if self.carrying_thia and self.carried_thia is not None:
+            self.carried_thia.position = target
+
+        return True
 
 
 
@@ -179,78 +181,46 @@ class PredatorAgent(BaseAgent):
         if hasattr(target, "take_damage"):
             target.take_damage(damage)  #Ignore type checker: target may not define take_damage
 
-        # Carrying Thia
-        def start_carrying_thia(self, thia: "Thia") -> bool:
-            """
-            Start carrying Thia.
-
-            - Uses stamina (START_CARRY_COST).
-            - Marks Thia as being carried, so moving costs more.
-            - Thia stays in the same cell as the Predator.
-
-            Returns:
-                True if carrying started, otherwise False.
-            """
-
-            if self.carrying_thia:
-                return True  # already carrying or ifnothing to do
-
-            if not self.is_alive:
-                return False
-
-            if not self._spend_stamina(self.START_CARRY_COST):
-                return False
-
-            self.carrying_thia = True
-            self.carried_thia = thia
-            thia.position = self.position
-            return True
-
-        def stop_carrying_thia(self) -> None:
-            """
-            Stop carrying Thia.Thia remains at the Predator's current position.
-            """
-            self.carrying_thia = False
-            self.carried_thia = None
 
 
+    #Carrying Thia
+    def start_carrying_thia(self, thia: "Thia") -> bool:
+        """
+        Start carrying Thia.
 
-     # Carrying Thia
-     def start_carrying_thia(self, thia: "Thia") -> bool:
-            """
-            Start carrying Thia.
+        - Uses stamina (START_CARRY_COST).
+        - Marks Thia as being carried, so moving costs more.
+        - Thia stays in the same cell as the Predator.
 
-            - Uses stamina (START_CARRY_COST).
-            - Marks Thia as being carried, so moving costs more.
-            - Thia stays in the same cell as the Predator.
+        Returns:
+            True if carrying started, otherwise False.
+        """
 
-            Returns:
-                True if carrying started, otherwise False.
-            """
+        if self.carrying_thia:
+            return True  # already carrying or ifnothing to do
 
-            if self.carrying_thia:
-                return True  # already carrying or ifnothing to do
+        if not self.is_alive:
+            return False
 
-            if not self.is_alive:
-                return False
+        if not self._spend_stamina(self.START_CARRY_COST):
+            return False
 
-            if not self._spend_stamina(self.START_CARRY_COST):
-                return False
+        self.carrying_thia = True
+        self.carried_thia = thia
+        thia.position = self.position
+        return True
 
-            self.carrying_thia = True
-            self.carried_thia = thia
-            thia.position = self.position
-            return True
+    def stop_carrying_thia(self) -> None:
+        """
+        Stop carrying Thia.Thia remains at the Predator's current position.
+        """
+        self.carrying_thia = False
+        self.carried_thia = None
 
-        def stop_carrying_thia(self) -> None:
-            """
-            Stop carrying Thia.Thia remains at the Predator's current position.
-            """
-            self.carrying_thia = False
-            self.carried_thia = None
 
-            # Predator roles
 
+
+    #Predator roles
     class Dek(PredatorAgent):
         """
         Dek is the main Predator (player-controlled agent).
@@ -259,6 +229,7 @@ class PredatorAgent(BaseAgent):
         - Can collect trophies to gain strength and honor.
         - Can carry Thia, which makes movement cost more stamina.
         """
+
 
         def __init__(self, position: GridPosition) -> None:
             super().__init__(name="Dek", position=position)
@@ -326,12 +297,6 @@ class PredatorAgent(BaseAgent):
 
         def __init__(self, name: str, position: GridPosition) -> None:
             super().__init__(name=name, position=position)
-
-
-
-
-
-
 
 
 
