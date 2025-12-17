@@ -146,3 +146,30 @@ class SyntheticAndroid(BaseAgent):
         return True
 
 
+
+    #abilities like recon or combat support
+    def provide_knowledge(
+            self,
+            grid: ToroidalGrid,
+            suspected_adversary: Optional[GridPosition] = None,
+            warning_radius: int = 4,
+    ) -> Dict[str, Any]:
+        """
+        Provide clues:
+        - warns if the adversary may be nearby
+        - gives terrain hints (traps/resources nearby)
+
+        Returns a dict for logging or display.
+        """
+
+        if not self.is_functional:
+            return {"ok": False, "reason": "non_functional"}
+
+        if not self._spend_energy(self.BASE_KNOWLEDGE_COST):
+            return {"ok": False, "reason": "low_energy"}
+
+        info: Dict[str, Any] = {"ok": True, "warnings": [], "hints": {}}
+
+
+
+
