@@ -157,7 +157,7 @@ class SyntheticAndroid(BaseAgent):
         """
         Provide clues:
         - warns if the adversary may be nearby
-        - gives terrain hints (traps/resources nearby)
+        - gives terrain hints traps/resources in a small area.
 
         Returns a dict for logging or display.
         """
@@ -169,6 +169,68 @@ class SyntheticAndroid(BaseAgent):
             return {"ok": False, "reason": "low_energy"}
 
         info: Dict[str, Any] = {"ok": True, "warnings": [], "hints": {}}
+
+
+        #simple local scan as clue
+        trap_count = 0
+        resource_count = 0
+        wildlife_count = 0
+
+        for dx in range(-2, 3):
+            for dy in range(-2, 3):
+                pos = grid.wrap_position(GridPosition(self.position.x + dx, self.position.y + dy))
+                cell = grid.get_cell(pos)
+                if cell.cell_type == CellType.TRAP:
+                    trap_count += 1
+                elif cell.cell_type == CellType.RESOURCE:
+                    resource_count += 1
+                elif cell.cell_type == CellType.WILDLIFE:
+                    wildlife_count += 1
+
+        info["hints"] = {
+            "local_traps": trap_count,
+            "local_resources": resource_count,
+            "local_wildlife": wildlife_count,
+        }
+
+
+        #warn if adversary is nearby
+        if suspected_adversary is not None:
+            adv = grid.wrap_position(suspected_adversary)
+            dist = self._toroidal_manhattan_distance(grid, self.position, adv)
+            if dist <= warning_radius:
+                info["warnings"].append("Adversary proximity warning: movement advised with caution.")
+
+        return info
+
+    def recon(self, grid: ToroidalGrid, radius: int = 2) -> ReconReport:
+        """
+        Scouting ability.
+
+        Scans a square area around the current position and returns the cell types.
+        """
+        if not self.is_functional:
+            return ReconReport(scanned=[], notes=["Recon failed: non-functional."])
+
+        if not self._spend_energy(self.BASE_RECON_COST):
+            return ReconReport(scanned=[], notes=["Recon failed: low energy."])
+
+        scanned: List[Tuple[GridPosition, CellType]] = []
+        notes: List[str] = []
+
+        for dx in range(-radius, radius + 1):
+            for dy in range(-radius, radius + 1):
+                pos = grid.wrap_position(GridPosition(self.position.x + dx, self.position.y + dy))
+                cell = grid.get_cell(pos)
+                scanned.append((pos, cell.cell_type))
+
+        notes.append(f"Recon scan complete (radius={radius}).")
+        return ReconReport(scanned=scanned, notes=notes)
+
+
+
+
+
 
 
 
