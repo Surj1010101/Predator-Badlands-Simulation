@@ -229,6 +229,83 @@ class SyntheticAndroid(BaseAgent):
 
 
 
+    def support_combat_indirectly(self) -> Dict[str, Any]:
+        """
+        Indirect combat support.
+
+        This does not deal damage directly it provides an 'assist effect'
+        your engine can apply.
+
+        Returns a dict so your combat can use it.
+        """
+        if not self.is_functional:
+            return {"ok": False, "reason": "non_functional"}
+
+        if not self._spend_energy(self.BASE_SUPPORT_COST):
+            return {"ok": False, "reason": "low_energy"}
+
+        # Simple support effect.
+        return {
+            "ok": True,
+            "effect": "TARGET_MARKED",
+            "damage_bonus": 3,
+        }
+
+
+
+    #utilities
+    @staticmethod
+    def _toroidal_manhattan_distance(grid: ToroidalGrid, a: GridPosition, b: GridPosition) -> int:
+        """
+        Toroidal
+        Useful for warnings and simple ai.
+        """
+        dx = abs(a.x - b.x)
+        dy = abs(a.y - b.y)
+        dx = min(dx, grid.width - dx)
+        dy = min(dy, grid.height - dy)
+        return dx + dy
+
+
+class Thia(SyntheticAndroid):
+    """
+    Thia:damaged Weyland-Yutani synthetic.
+
+    -damaged
+    -may be unable to move without support,default,cannot
+    -can provide knowledge clues recon if able and combat support
+    """
+
+    def __init__(self, position: GridPosition) -> None:
+        super().__init__(
+            name="Thia",
+            position=position,
+            objective=SyntheticObjective.SURVIVE,
+        )
+        self.damaged: bool = True
+        self.missing_limbs: List[str] = ["left_arm", "right_leg"]
+        self.can_move_independently = False
+
+
+class AllySynthetic(SyntheticAndroid):
+    """
+    A synthetic that supports Thia/Dek
+    """
+
+    def __init__(self, name: str, position: GridPosition) -> None:
+        super().__init__(name=name, position=position, objective=SyntheticObjective.SUPPORT_DEK)
+
+
+class HostileSynthetic(SyntheticAndroid):
+    """
+    A synthetic with different goals
+    """
+
+    def __init__(self, name: str, position: GridPosition) -> None:
+        super().__init__(name=name, position=position, objective=SyntheticObjective.CAPTURE_THIA)
+
+
+
 
 
 
