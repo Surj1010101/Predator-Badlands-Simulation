@@ -308,6 +308,41 @@ class UltimateAdversary(BaseAgent):
             return None
         return best_dist, best_agent
 
+    #patrol movement and adaptation
+    def decide_patrol_move(self, grid: ToroidalGrid) -> GridPosition:
+        """
+        Patrol behavior with (simple online adaptation):
+
+        -movement toward the hottest intrusion area.
+        -otherwise, patrol within territory around home_position.
+        -always returns an adjacent move (or stay) so it obeys the grid model.
+        """
+        if not self.is_alive or not self.stats.can_move:
+            return self.position
+
+        neighbours = list(grid.neighbours(self.position))
+        allowed = [p for p in neighbours if self.in_territory(grid, p)]
+        if not allowed:
+            return self.position
+
+        hot = self.memory.hottest_positions()
+        if not hot:
+            return allowed[0]
+
+        # Move toward the hottest position by choosing the neighbor that reduces distance the most
+        target = hot[0]
+        best = allowed[0]
+        best_dist = toroidal_manhattan_distance(grid, best, target)
+
+        for p in allowed[1:]:
+            d = toroidal_manhattan_distance(grid, p, target)
+            if d < best_dist:
+                best = p
+                best_dist = d
+
+        return best
+
+
 
 
 
