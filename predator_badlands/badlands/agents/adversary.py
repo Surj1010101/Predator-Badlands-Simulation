@@ -210,6 +210,22 @@ class UltimateAdversary(BaseAgent):
     def is_alive(self) -> bool:
         return self.stats.health > 0
 
+    # damage handling
+    def take_damage(self, amount: int) -> int:
+        """
+        Apply damage to the adversary with resilience.
+        Returns the final applied damage (after reductions) for loggin.
+        """
+        if not self.is_alive:
+            return 0
+
+        raw = max(0, amount)
+        reduced = max(0, raw - self.stats.flat_damage_reduction)
+        reduced = int(reduced * (1.0 - self.stats.percent_damage_reduction))
+
+        self.stats.health = max(0, self.stats.health - reduced)
+        return reduced
+
 
 
 
