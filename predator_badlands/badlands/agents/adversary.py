@@ -149,6 +149,66 @@ class WildlifeCreature(BaseAgent):
         )
 
 
+#ultimate adversary agent like the boss
+
+@dataclass
+class AdversaryStats:
+    """
+    Boss level threat.
+    """
+    max_health: int = 500
+    health: int = 500
+
+    attack_damage: int = 25
+    territory_radius: int = 5
+
+    flat_damage_reduction: int = 2
+    percent_damage_reduction: float = 0.15  # 15% reduction
+
+
+    can_move: bool = True
+
+
+@dataclass
+class AdversaryMemory:
+    """
+    Lightweight online adaptation memory.
+    We track where intrusions happen which is heatmap. Patrol will bias toward hotspots.
+    """
+    intrusion_heat: Dict[GridPosition, int] = field(default_factory=dict)
+
+    def record_intrusion(self, pos: GridPosition) -> None:
+        self.intrusion_heat[pos] = self.intrusion_heat.get(pos, 0) + 1
+
+    def hottest_positions(self) -> List[GridPosition]:
+        if not self.intrusion_heat:
+            return []
+        return sorted(self.intrusion_heat.keys(), key=lambda p: self.intrusion_heat[p], reverse=True)
+
+
+class UltimateAdversary(BaseAgent):
+    """
+    Boss-level creature central to Dek’s quest.
+    """
+
+    def __init__(self, position: GridPosition, home_position: Optional[GridPosition] = None) -> None:
+        super().__init__(name="Ultimate Adversary", position=position)
+        self.stats = AdversaryStats()
+        self.home_position = home_position or position
+        self.memory = AdversaryMemory()
+
+    def to_state(self) -> AgentState:
+        return AgentState(
+            name=self.name,
+            health=self.stats.health,
+            stamina=0,
+            honour=0,
+            position=self.position,
+        )
+
+    @property
+    def is_alive(self) -> bool:
+        return self.stats.health > 0
 
 
 
