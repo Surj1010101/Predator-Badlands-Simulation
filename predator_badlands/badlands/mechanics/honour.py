@@ -41,10 +41,50 @@ class Honourable(Protocol):
 
 class YautjaCodeRule(Enum):
     """
-    “clan code” of honour rules for Yautja (Predator) clan members.
+    “clan code” of honor rules for Yautja (Predator) clan members.
     """
     NO_COWARDICE = auto()
     CLAIM_TROPHIES = auto()
     DO_NOT_ATTACK_OWN_CLAN = auto()
+
+    class HonourSystem:
+        """
+        Applies honor changes and performs simple clan code evaluations.
+        """
+
+        def __init__(self) -> None:
+            # Default deltas ##changing later
+            self._default_deltas: dict[HonourEventType, int] = {
+                HonourEventType.SUCCESSFUL_HUNT: 3,
+                HonourEventType.TROPHY_DELIVERED: 5,
+                HonourEventType.SURVIVAL_STEP: 1,
+                HonourEventType.HELP_ALLY: 2,
+
+                HonourEventType.FAILED_HUNT: 2,
+                HonourEventType.RETREAT: 4,
+                HonourEventType.CODE_VIOLATION: 6,
+                HonourEventType.DEFEATED_BY_CLAN: 5,
+            }
+
+        def apply_event(self, subject: Honourable, event: HonourEvent) -> int:
+            """
+            Apply an honourEvent to subject.
+            Returns the signed honor delta applied (positive/negative).
+            """
+            base = self._default_deltas.get(event.event_type, 0)
+            amount = max(0, base * max(1, event.magnitude))
+
+            if event.event_type in {
+                HonourEventType.SUCCESSFUL_HUNT,
+                HonourEventType.TROPHY_DELIVERED,
+                HonourEventType.SURVIVAL_STEP,
+                HonourEventType.HELP_ALLY,
+            }:
+                subject.gain_honour(amount)
+                return +amount
+
+            #negative events:
+            subject.lose_honour(amount)
+            return -amount
 
 
