@@ -87,4 +87,41 @@ class YautjaCodeRule(Enum):
             subject.lose_honour(amount)
             return -amount
 
+        def evaluate_code_violation(self, action: Any) -> Optional[HonourEvent]:
+            """
+            Check an 'action' for basic clan-code violations.
+            This accepts either:
+            - a dict like {"type":"RETREAT"} or {"type":"ATTACK", "target":"CLAN"}
+            - or an object with attributes .type / .target_type
+            """
+            action_type = self._read(action, "type")
+            target_type = self._read(action, "target_type")
+
+            #Rule:NO_COWARDICE
+            if action_type == "RETREAT":
+                return HonourEvent(
+                    event_type=HonourEventType.RETREAT,
+                    magnitude=1,
+                    notes="Retreated (cowardice under clan code).",
+                )
+
+            #rule:DO_NOT_ATTACK_OWN_CLAN
+            if action_type == "ATTACK" and target_type in {"CLAN", "PREDATOR"}:
+                return HonourEvent(
+                    event_type=HonourEventType.CODE_VIOLATION,
+                    magnitude=1,
+                    notes="attacked own clan member (code violation).",
+                )
+
+            return None
+
+        @staticmethod
+        def _read(action: Any, key: str) -> Any:
+            """
+            read from dict like or attribute like action representatiaons.
+            """
+            if isinstance(action, dict):
+                return action.get(key)
+            return getattr(action, key, None)
+
 
