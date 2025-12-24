@@ -210,7 +210,7 @@ class UltimateAdversary(BaseAgent):
     def is_alive(self) -> bool:
         return self.stats.health > 0
 
-    # damage handling
+    #damage handling
     def take_damage(self, amount: int) -> int:
         """
         Apply damage to the adversary with resilience.
@@ -225,6 +225,46 @@ class UltimateAdversary(BaseAgent):
 
         self.stats.health = max(0, self.stats.health - reduced)
         return reduced
+
+
+    #territory check
+
+    def in_territory(self, grid: ToroidalGrid, pos: GridPosition) -> bool:
+        """
+        True if the position is within the adversarys territory radius.
+        """
+        dist = toroidal_manhattan_distance(grid, self.home_position, pos)
+        return dist <= self.stats.territory_radius
+
+    def observe_agents(self, grid: ToroidalGrid, agents: Iterable[Any]) -> List[ThreatEvent]:
+        """
+        Generate territory warnings /attacks based on agent positions.
+        This is where the adversary "presents risk to any agent entering its territory".
+        the engine can apply damage.
+        """
+        events: List[ThreatEvent] = []
+        if not self.is_alive:
+            return events
+
+        for a in agents:
+            if not hasattr(a, "position"):
+                continue
+            agent_pos = a.position
+            if self.in_territory(grid, agent_pos):
+                agent_name = getattr(a, "name", "Unknown")
+                # Record for adaptation
+                self.memory.record_intrusion(agent_pos)
+
+                #warning event
+                events.append(
+                    ThreatEvent(
+                        threat_type=ThreatType.TERRITORY_WARNING,
+                        source_name=self.name,
+                        target_name=agent_name,
+                        position=agent_pos,
+                        notes=f"{agent_name} entered {self.name}'s territory.",
+                    )
+                )
 
 
 
