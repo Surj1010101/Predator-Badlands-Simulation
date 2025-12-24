@@ -266,6 +266,48 @@ class UltimateAdversary(BaseAgent):
                     )
                 )
 
+        #immediate attack if an agent is very close to the boss
+        closest = self._closest_agent_in_territory(grid, agents)
+        if closest is not None:
+            dist, target = closest
+            if dist <= 1:  # "contact range"attack
+                tname = getattr(target, "name", "Unknown")
+                events.append(
+                    ThreatEvent(
+                        threat_type=ThreatType.ADVERSARY_ATTACK,
+                        source_name=self.name,
+                        target_name=tname,
+                        position=self.position,
+                        damage=self.stats.attack_damage,
+                        notes=f"{self.name} strikes {tname} at close range.",
+                    )
+                )
+
+        return events
+
+    def _closest_agent_in_territory(self, grid: ToroidalGrid, agents: Iterable[Any]) -> Optional[Tuple[int, Any]]:
+        """
+        Find the closest agent within territory.
+        Returns (distance,agent) or None if no agents in territory.
+        """
+        best_dist = 10 ** 9
+        best_agent: Optional[Any] = None
+
+        for a in agents:
+            if not hasattr(a, "position"):
+                continue
+            ap = a.position
+            if not self.in_territory(grid, ap):
+                continue
+            dist = toroidal_manhattan_distance(grid, self.position, ap)
+            if dist < best_dist:
+                best_dist = dist
+                best_agent = a
+
+        if best_agent is None:
+            return None
+        return best_dist, best_agent
+
 
 
 
