@@ -62,3 +62,95 @@ class WildlifeStats:
 
 
 
+class WildlifeCreature(BaseAgent):
+    """
+    Smaller creatures/wildlife that threaten agents or degrade resources.
+    """
+
+    def __init__(self, kind: WildlifeKind, position: GridPosition, name: Optional[str] = None) -> None:
+        super().__init__(name=name or f"Wildlife({kind.name})", position=position)
+        self.kind = kind
+        self.stats = WildlifeStats()
+
+    def to_state(self) -> AgentState:
+        return AgentState(
+            name=self.name,
+            health=self.stats.health,
+            stamina=0,
+            honour=0,
+            position=self.position,
+        )
+
+    @property
+    def is_alive(self) -> bool:
+        return self.stats.health > 0
+
+    def take_damage(self, amount: int) -> None:
+        self.stats.health = max(0, self.stats.health - max(0, amount))
+
+    def decide_move(self, grid: ToroidalGrid) -> GridPosition:
+        """
+        Simple roaming:choose a random adjacent neighbor.
+        """
+        neighbours = list(grid.neighbours(self.position))
+        if not neighbours:
+            return self.position
+        return neighbours[0]
+
+    def maybe_attack(self, grid: ToroidalGrid, agents: Iterable[Any]) -> Optional[ThreatEvent]:
+        """
+        If an agent is within aggression radius, generate an attack event.
+        The engine can apply damage callingit  take_damage on target).
+        """
+        if not self.is_alive:
+            return None
+
+        closest: Tuple[int, Optional[Any]] = (10**9, None)
+        for a in agents:
+            if not hasattr(a, "position"):
+                continue
+            dist = toroidal_manhattan_distance(grid, self.position, a.position)  # type: ignore[attr-defined]
+            if dist < closest[0]:
+                closest = (dist, a)
+
+        dist, target = closest
+        if target is None or dist > self.stats.aggression_radius:
+            return None
+
+        target_name = getattr(target, "name", "Unknown")
+        return ThreatEvent(
+            threat_type=ThreatType.WILDLIFE_ATTACK,
+            source_name=self.name,
+            target_name=target_name,
+            position=self.position,
+            damage=self.stats.attack_damage,
+            notes=f"{self.name} attacks {target_name}.",
+        )
+
+    def maybe_degrade_resources(self, grid: ToroidalGrid) -> Optional[ThreatEvent]:
+        """
+        If standing on a resource cell degrade it (event only).
+        The engine will decides what 'resource degrade' means.
+        """
+        if not self.is_alive:
+            return None
+
+        cell = grid.get_cell(self.position)
+        if cell.cell_type != CellType.RESOURCE:
+            return None
+
+        return ThreatEvent(
+            threat_type=ThreatType.RESOURCE_DEGRADED,
+            source_name=self.name,
+            target_name=None,
+            position=self.position,
+            damage=0,
+            notes=f"{self.name} damages/consumes local resources (amount={self.stats.resource_damage}).",
+        )
+
+
+
+
+
+
+
