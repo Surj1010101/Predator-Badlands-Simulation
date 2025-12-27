@@ -57,3 +57,86 @@ class ClanSystem:
 
         #active trial for Dek(single trial model)
         self.active_trial: Optional[Trial] = None
+
+
+    #heirarchy
+    def rank_for_honour(self, honour_score: int) -> ClanRank:
+        """
+        convert honor score to a clan rank.
+        """
+        if honour_score < -10:
+            return ClanRank.OUTCAST
+        if honour_score < 10:
+            return ClanRank.INITIATE
+        if honour_score < 25:
+            return ClanRank.HUNTER
+        if honour_score < 50:
+            return ClanRank.WARRIOR
+        return ClanRank.ELITE
+
+
+    #trials
+    def assign_trial_if_none(self, dek: Any) -> Optional[ClanEvent]:
+        """
+        If Dek has no trial,assign one based on his current honor/rank.
+        """
+        if self.active_trial is not None:
+            return None
+
+        honour_score = getattr(getattr(dek, "stats", None), "honour", 0)
+        rank = self.rank_for_honour(honour_score)
+
+        #trial ladder
+        if rank in {ClanRank.OUTCAST, ClanRank.INITIATE}:
+            self.active_trial = Trial(
+                trial_id="TRIAL_1_HUNT",
+                description="Prove worth: hunt a creature and survive.",
+                honour_reward=6,
+                honour_penalty=4,
+            )
+        elif rank == ClanRank.HUNTER:
+            self.active_trial = Trial(
+                trial_id="TRIAL_2_TROPHY",
+                description="Bring trophies to the clan to raise your status.",
+                honour_reward=8,
+                honour_penalty=5,
+            )
+        elif rank == ClanRank.WARRIOR:
+            self.active_trial = Trial(
+                trial_id="TRIAL_3_TERRITORY",
+                description="Enter the adversary’s territory and return alive.",
+                honour_reward=10,
+                honour_penalty=6,
+            )
+        else:
+            self.active_trial = Trial(
+                trial_id="TRIAL_4_ASCENSION",
+                description="Defeat a rival challenger and earn elite honour.",
+                honour_reward=12,
+                honour_penalty=8,
+            )
+
+        return ClanEvent(ClanEventType.TRIAL_ASSIGNED, f"Trial assigned: {self.active_trial.description}")
+
+    def complete_trial(self, dek: Any, success: bool) -> ClanEvent:
+        """
+        change the current trial (success or failure) and apply honor changes.
+        """
+        if self.active_trial is None:
+            return ClanEvent(ClanEventType.TRIAL_COMPLETED, "No active trial to complete.")
+
+        trial = self.active_trial
+        self.active_trial = None
+
+        if success:
+            #TROPHY_DELIVERED or SUCCESSFUL_HUNT depending on trial id
+            event_type = HonourEventType.TROPHY_DELIVERED if "TROPHY" in trial.trial_id else HonourEventType.SUCCESSFUL_HUNT
+            self.honour.apply_event(dek, HonourEvent(event_type=event_type, magnitude=1, notes=trial.description))
+            #extra reward from trial
+            dek.gain_honour(trial.honour_reward)
+            return ClanEvent(ClanEventType.TRIAL_COMPLETED, f"Trial success: +{trial.honour_reward} honour.")
+        else:
+            dek.lose_honour(trial.honour_penalty)
+            self.honour.apply_event(dek, HonourEvent(event_type=HonourEventType.FAILED_HUNT, magnitude=1,
+                                                     notes=trial.description))
+            return ClanEvent(ClanEventType.TRIAL_COMPLETED, f"Trial failure: -{trial.honour_penalty} honour.")
