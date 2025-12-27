@@ -164,3 +164,32 @@ class ClanSystem:
 
         self.honour.apply_event(dek, violation)
         return ClanEvent(ClanEventType.ACTION_REJECTED, f"Clan rejects action: {violation.notes}")
+
+    #internal conflict events (father/brother)
+    def maybe_issue_challenge(self, dek: Any, father: Any = None, brother: Any = None) -> Optional[ClanEvent]:
+        """
+        Decide if Father/Brother challenge Dek based on honor and recent behavior.
+        Engine can call this occasionally
+        """
+        honour_score = getattr(getattr(dek, "stats", None), "honour", 0)
+
+        # Father challenges if Deck's honor too low
+        if father is not None and honour_score < 0:
+            return ClanEvent(ClanEventType.CHALLENGE_ISSUED, "Father challenges Dek: prove your worth.")
+
+        # Brother challenges if Dek is weak/disgraced
+        if brother is not None and honour_score < -5:
+            return ClanEvent(ClanEventType.CHALLENGE_ISSUED, "Brother challenges Dek: rivalry.")
+
+        return None
+
+    def resolve_challenge(self, dek: Any, won: bool) -> ClanEvent:
+        """
+        Resolve a clan challenge (combat/trial outcome).
+        """
+        if won:
+            dek.gain_honour(6)
+            return ClanEvent(ClanEventType.CHALLENGE_RESOLVED, "Dek wins the challenge: honour rises.")
+        else:
+            self.honour.apply_event(dek, HonourEvent(HonourEventType.DEFEATED_BY_CLAN, notes="Lost clan challenge."))
+            return ClanEvent(ClanEventType.CHALLENGE_RESOLVED, "Dek loses the challenge: honour falls.")
