@@ -140,3 +140,27 @@ class ClanSystem:
             self.honour.apply_event(dek, HonourEvent(event_type=HonourEventType.FAILED_HUNT, magnitude=1,
                                                      notes=trial.description))
             return ClanEvent(ClanEventType.TRIAL_COMPLETED, f"Trial failure: -{trial.honour_penalty} honour.")
+
+
+
+        #honor dynamics (events)
+
+    def record_successful_hunt(self, dek: Any) -> None:
+        self.honour.apply_event(dek, HonourEvent(HonourEventType.SUCCESSFUL_HUNT, notes="Successful hunt."))
+
+    def record_trophy_delivered(self, dek: Any) -> None:
+        self.honour.apply_event(dek, HonourEvent(HonourEventType.TROPHY_DELIVERED, notes="Delivered trophy."))
+
+    def record_survival_step(self, dek: Any) -> None:
+        self.honour.apply_event(dek, HonourEvent(HonourEventType.SURVIVAL_STEP, notes="Survived harsh conditions."))
+
+    def record_retreat_or_violation(self, dek: Any, action: Any) -> Optional[ClanEvent]:
+        """
+        analyze a Dek action against clan code. If violation,apply penalty and return a clan event.
+        """
+        violation = self.honour.evaluate_code_violation(action)
+        if violation is None:
+            return None
+
+        self.honour.apply_event(dek, violation)
+        return ClanEvent(ClanEventType.ACTION_REJECTED, f"Clan rejects action: {violation.notes}")
