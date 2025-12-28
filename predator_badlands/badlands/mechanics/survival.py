@@ -256,3 +256,53 @@ class SurvivalSystem:
 
 
 
+
+
+#resource spawning and usage
+    def spawn_resources(self, grid: ToroidalGrid, count: int) -> int:
+        """
+        Spawn a limited number of resource items on EMPTY cells.
+        Returns number actually placed (may be <count if grid is full).
+        """
+        placed = 0
+        for _ in range(max(0, count)):
+            pos = grid.random_empty_position()
+            if pos is None:
+                break
+            item = self._choose_resource_item()
+            cell = grid.get_cell(pos)
+            cell.cell_type = CellType.RESOURCE
+            cell.occupants.append(item)
+            placed += 1
+        return placed
+
+    def pickup_resources(self, grid: ToroidalGrid, position: GridPosition, inventory: Inventory) -> List[ResourceItem]:
+        """
+        Pick up resource items from a RESOURCE cell into an Inventory.
+        Returns the list of ResourceItem objects picked up.
+        """
+        cell = grid.get_cell(position)
+        if cell.cell_type != CellType.RESOURCE:
+            return []
+
+        picked: List[ResourceItem] = []
+        remaining: List[Any] = []
+
+        for obj in cell.occupants:
+            if isinstance(obj, ResourceItem):
+                picked.append(obj)
+                inventory.add(obj.resource_type, 1)
+            else:
+                remaining.append(obj)
+
+        cell.occupants = remaining
+
+        #if no more resource items remains,change cell to EMPTY
+        if not any(isinstance(o, ResourceItem) for o in cell.occupants) and not cell.occupants:
+            cell.cell_type = CellType.EMPTY
+
+        return picked
+
+
+
+
