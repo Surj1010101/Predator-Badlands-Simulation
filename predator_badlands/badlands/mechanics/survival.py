@@ -74,3 +74,49 @@ class WeatherState:
     extra_move_cost: int = 0          #stamina/energy added to movement
     periodic_damage: int = 0          #damage per step for exposed agents
     notes: str = ""
+
+
+#resource types
+class ResourceType(Enum):
+    """
+    Rare resources.
+    """
+    WEAPON_UPGRADE = auto()
+    MEDKIT = auto()
+    ENERGY_CELL = auto()
+    THIA_REPAIR_PART = auto()
+    TROPHY = auto()  #thiscan link to honor later
+
+
+@dataclass(frozen=True)
+class ResourceItem:
+    """
+    A collectible resource item that can restore and upgrade or repair.
+    items generic;the engine decides which agents can use them.
+    """
+    resource_type: ResourceType
+    rarity_weight: int = 1  # higher = more likely to spawn
+    stamina_restore: int = 0
+    energy_restore: int = 0
+    health_restore: int = 0
+    notes: str = ""
+
+
+@dataclass
+class Inventory:
+    """
+    inventory using counts per ResourceType.
+    """
+    counts: Dict[ResourceType, int] = field(default_factory=dict)
+
+    def add(self, item_type: ResourceType, amount: int = 1) -> None:
+        self.counts[item_type] = self.counts.get(item_type, 0) + max(0, amount)
+
+    def has(self, item_type: ResourceType, amount: int = 1) -> bool:
+        return self.counts.get(item_type, 0) >= amount
+
+    def consume(self, item_type: ResourceType, amount: int = 1) -> bool:
+        if not self.has(item_type, amount):
+            return False
+        self.counts[item_type] -= amount
+        return True
