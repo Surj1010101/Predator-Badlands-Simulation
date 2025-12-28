@@ -157,3 +157,40 @@ class SurvivalSystem:
                 notes="Improves Predator combat capability (engine applies).",
             ),
         ]
+
+#core costs
+    def apply_movement_cost(
+            self,
+            agent: Any,
+            base_cost: int,
+            carrying_extra_cost: int = 0,
+            weather: Optional[WeatherState] = None,
+    ) -> bool:
+        """
+        Apply stamina/energy cost to move.
+        Returns True if the agent had enough stamina or energy to pay the cost.
+        If False the engine may block movement.
+        """
+        total = max(0, base_cost) + max(0, carrying_extra_cost)
+        if weather is not None:
+            total += max(0, weather.extra_move_cost)
+
+        return self._spend(agent, total)
+
+    def apply_combat_cost(self, agent: Any, cost: int) -> bool:
+        """
+        Apply stamina/energy cost to fight.
+        """
+        return self._spend(agent, max(0, cost))
+
+    def apply_hazard_effect(self, agent: Any, effect: HazardEffect) -> None:
+        """
+        Applying hazard:cost stamina/energy and possibly deal damage.
+        """
+        if effect.stamina_or_energy_cost > 0:
+            self._spend(agent, effect.stamina_or_energy_cost)
+
+        if effect.damage > 0 and hasattr(agent, "take_damage"):
+            agent.take_damage(effect.damage)
+
+
