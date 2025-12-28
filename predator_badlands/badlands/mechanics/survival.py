@@ -353,3 +353,27 @@ class SurvivalSystem:
                 setattr(thia.stats, "functional", True)
         return True
 
+#internal
+    def _choose_resource_item(self) -> ResourceItem:
+        weights = [max(1, r.rarity_weight) for r in self.resource_catalogue]
+        return self._rng.choices(self.resource_catalogue, weights=weights, k=1)[0]
+
+    def _spend(self, agent: Any, amount: int) -> bool:
+        """
+        Spend stamina or energy depending on the agent type.
+
+        PredatorAgent:has _spend_stamina()
+        SyntheticAndroid:has _spend_energy()
+        """
+        if amount <= 0:
+            return True
+
+        if hasattr(agent, "_spend_stamina"):
+            return agent._spend_stamina(amount)
+        if hasattr(agent, "_spend_energy"):
+            return agent._spend_energy(amount)
+
+        #Ifthe  agent doesn't change either,fail safely
+        return False
+
+
