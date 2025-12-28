@@ -304,5 +304,52 @@ class SurvivalSystem:
         return picked
 
 
+#using resources
+    def use_medkit(self, agent: Any, inventory: Inventory) -> bool:
+        """
+        Use a medkit to restore health (Predators or synthetics).
+        """
+        if not inventory.consume(ResourceType.MEDKIT, 1):
+            return False
+        if hasattr(agent, "heal"):
+            agent.heal(25)
+            return True
+        #If agent doesn't have heal(), fall back to take_damage negative not allowed; so do nothing.
+        return False
 
+    def use_energy_cell(self, agent: Any, inventory: Inventory) -> bool:
+        """
+        Use an energy cell to restore synthetic energy or stamina.
+        """
+        if not inventory.consume(ResourceType.ENERGY_CELL, 1):
+            return False
+
+        if hasattr(agent, "restore_energy"):
+            agent.restore_energy(25)
+            return True
+        if hasattr(agent, "restore_stamina"):
+            agent.restore_stamina(10)
+            return True
+
+        return False
+
+    def repair_thia(self, thia: Any, inventory: Inventory) -> bool:
+        """
+        Repair/maintain Thia using THIA_REPAIR_PART.
+        i can upgrade this later for more complex effects.
+        """
+        if not inventory.consume(ResourceType.THIA_REPAIR_PART, 1):
+            return False
+
+        #restore energy or health a bit as a simple “maintenance” effect.
+        if hasattr(thia, "restore_energy"):
+            thia.restore_energy(15)
+        if hasattr(thia, "take_damage"):
+            #if negative damage isn't safe, so only heal if method exists
+            pass
+        if hasattr(thia, "stats"):
+            #If your SyntheticStats has .functional than restore it when repaired
+            if getattr(thia.stats, "health", 0) > 0:
+                setattr(thia.stats, "functional", True)
+        return True
 
