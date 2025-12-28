@@ -120,3 +120,40 @@ class Inventory:
             return False
         self.counts[item_type] -= amount
         return True
+
+
+#survival system
+class SurvivalSystem:
+    """
+    Survival & Resource Constraints
+    """
+
+    def __init__(self, seed: Optional[int] = None) -> None:
+        self._rng = random.Random(seed)
+
+        #(rarity controlled by weights)
+        # I can change these numbers later to make the resources rarer or more impactful.
+        self.resource_catalogue: List[ResourceItem] = [
+            ResourceItem(
+                resource_type=ResourceType.MEDKIT,
+                rarity_weight=2,
+                health_restore=25,
+                notes="Restores health.",
+            ),
+            ResourceItem(
+                resource_type=ResourceType.ENERGY_CELL,
+                rarity_weight=3,
+                energy_restore=25,
+                notes="Restores synthetic energy.",
+            ),
+            ResourceItem(
+                resource_type=ResourceType.THIA_REPAIR_PART,
+                rarity_weight=1,
+                notes="Used to repair/maintain Thia.",
+            ),
+            ResourceItem(
+                resource_type=ResourceType.WEAPON_UPGRADE,
+                rarity_weight=1,
+                notes="Improves Predator combat capability (engine applies).",
+            ),
+        ]
