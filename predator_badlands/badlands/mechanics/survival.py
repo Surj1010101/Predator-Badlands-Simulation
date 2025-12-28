@@ -194,3 +194,65 @@ class SurvivalSystem:
             agent.take_damage(effect.damage)
 
 
+#hazards from environment
+    def hazards_on_enter(self, grid: ToroidalGrid, position: GridPosition, weather: Optional[WeatherState] = None) -> \
+    List[HazardEffect]:
+        """
+         Hazards when an agent enters a cell.
+        -TRAPs cells cause damage + stamina/energy cost.
+        -HOSTILE_TERRAIN not modeled as a separate CellType in your grid,
+        so you can represent it as TRAP too, or place a hazard object.
+        -WEATHER is global.
+        """
+        effects: List[HazardEffect] = []
+        cell = grid.get_cell(position)
+
+        if cell.cell_type == CellType.TRAP:
+            effects.append(
+                HazardEffect(
+                    hazard_type=HazardType.TRAP,
+                    stamina_or_energy_cost=2,
+                    damage=8,
+                    notes="Trap triggered.",
+                )
+            )
+
+        #treat some terrain as hostile if you later i can add like {"hazard":"HOSTILE_TERRAIN"}
+        for obj in cell.occupants:
+            if isinstance(obj, dict) and obj.get("hazard") == "HOSTILE_TERRAIN":
+                effects.append(
+                    HazardEffect(
+                        hazard_type=HazardType.HOSTILE_TERRAIN,
+                        stamina_or_energy_cost=int(obj.get("cost", 2)),
+                        damage=int(obj.get("damage", 2)),
+                        notes="Hostile terrain drains resources.",
+                    )
+                )
+
+        # Global weather effects
+        if weather is not None and weather.weather_type != WeatherType.CLEAR:
+            #entry penalty: small drain,handled separately
+            effects.append(
+                HazardEffect(
+                    hazard_type=HazardType.WEATHER,
+                    stamina_or_energy_cost=1,
+                    damage=0,
+                    notes=weather.notes or f"Weather effect: {weather.weather_type.name}",
+                )
+            )
+
+        return effects
+
+    def periodic_weather_damage(self, agent: Any, weather: Optional[WeatherState]) -> None:
+        """
+        per step damage due to severe weather.
+        """
+        if weather is None:
+            return
+        if weather.periodic_damage <= 0:
+            return
+        if hasattr(agent, "take_damage"):
+            agent.take_damage(weather.periodic_damage)
+
+
+
