@@ -455,3 +455,50 @@ class SimulationEngine:
         if isinstance(target, UltimateAdversary) and not target.is_alive:
             #victory handled in step() end conditions
             return
+
+
+#environment like wildlife + adversary and hazards
+    def _environment_phase(self) -> None:
+        """
+        Monsters move/attack,traps may trigger (on entry handled elsewhere),
+        adversary patrols +territory attacks, weather may damage.
+        """
+        assert self.dek is not None
+        assert self.thia is not None
+        assert self.adversary is not None
+
+        #wildlife move + attack
+        living_wildlife = [w for w in self.wildlife if w.is_alive]
+        for w in living_wildlife:
+            old = w.position
+            new_pos = w.decide_move(self.grid)
+            if new_pos != old:
+                w.position = new_pos
+                self._move_occupant(w, old, new_pos)
+                # wildlife can also trigger traps.
+
+            #Attack nearest agent if close
+            evt = w.maybe_attack(self.grid, agents=self._all_agents())
+            if evt and evt.damage > 0:
+                target = self._find_agent_by_name(evt.target_name)
+                if target is not None and hasattr(target, "take_damage"):
+                    target.take_damage(evt.damage)
+
+        #adversary patrol(adaptation is inside decide_patrol_move)
+        old_adv = self.adversary.position
+        new_adv = self.adversary.decide_patrol_move(self.grid)
+        if new_adv != old_adv:
+            self.adversary.position = new_adv
+            self._move_occupant(self.adversary, old_adv, new_adv)
+
+        #territory warnings and attacks
+        events = self.adversary.observe_agents(self.grid, agents=self._all_agents())
+        for evt in events:
+            if evt.threat_type.name == "ADVERSARY_ATTACK" and evt.damage > 0:
+                target = self._find_agent_by_name(evt.target_name)
+                if target is not None and hasattr(target, "take_damage"):
+                    target.take_damage(evt.damage)
+
+        #weather periodic damage
+        self.survival.periodic_weather_damage(self.dek, self.weather)
+        self.survival.periodic_weather_damage(self.thia, self.weather)
