@@ -174,3 +174,187 @@ class SimulationEngine:
 
         return None
 
+# Initial world setup
+    def _spawn_environment(self) -> None:
+        """
+        Populate traps,resources,and wildlife.
+        """
+        #traps and hostile terrain
+        trap_count = max(5, (self.grid.width * self.grid.height) // 40)
+        for _ in range(trap_count):
+            pos = self.grid.random_empty_position()
+            if pos is None:
+                break
+            self.grid.set_cell_type(pos, CellType.TRAP)
+
+        #rare resources
+        self.survival.spawn_resources(self.grid, count=8)
+
+        #wildlife creatures
+        wildlife_count = max(10, (self.grid.width * self.grid.height) // 30)
+        for i in range(wildlife_count):
+            pos = self.grid.random_empty_position()
+            if pos is None:
+                break
+            kind = self.rng.choice(list(WildlifeKind))
+            w = WildlifeCreature(kind=kind, position=pos, name=f"Wildlife_{i}")
+            self.wildlife.append(w)
+            self.grid.place_occupant(pos, w)  #don'toverwrite cell_type
+
+    def _spawn_agents(self) -> None:
+        """
+        Spawn Dek exiled +minimal resources,place Thia adjacent (meet early),
+        placing Father/Brother/Clan elsewhere, place adversary far away.
+        """
+        #Dek starts somewhere random (exiled)
+        dek_pos = self.grid.random_empty_position()
+        if dek_pos is None:
+            raise RuntimeError("No space to place Dek.")
+        self.dek = Dek(position=dek_pos)
+        self.grid.place_occupant(dek_pos, self.dek)
+
+        #resources:start inventories empty (already)
+
+        #thia placed adjacent if possible (meet soon after)
+        thia_pos = self._find_nearby_empty(dek_pos)
+        if thia_pos is None:
+            thia_pos = self.grid.random_empty_position()
+        if thia_pos is None:
+            raise RuntimeError("No space to place Thia.")
+        self.thia = Thia(position=thia_pos)
+        self.grid.place_occupant(thia_pos, self.thia)
+
+        #father /Brother placed away from Dek
+        father_pos = self._random_far_position(dek_pos, min_dist=8)
+        self.father = Father(position=father_pos)
+        self.grid.place_occupant(father_pos, self.father)
+
+        brother_pos = self._random_far_position(dek_pos, min_dist=6)
+        self.brother = Brother(position=brother_pos)
+        self.grid.place_occupant(brother_pos, self.brother)
+
+        #generic clan members
+        self.clan_members = []
+        for i in range(4):
+            pos = self._random_far_position(dek_pos, min_dist=4)
+            m = ClanMember(name=f"Clan_{i}", position=pos)
+            self.clan_members.append(m)
+            self.grid.place_occupant(pos, m)
+
+        #ultimate adversary far away (goal)
+        adv_pos = self._random_far_position(dek_pos, min_dist=10)
+        self.adversary = UltimateAdversary(position=adv_pos, home_position=adv_pos)
+        self.grid.place_occupant(adv_pos, self.adversary)
+        #mark cell as adversary terrain feature:
+        #self.grid.set_cell_type(adv_pos, CellType.ADVERSARY)
+
+    def _find_nearby_empty(self, origin: GridPosition) -> Optional[GridPosition]:
+        for p in self.grid.neighbours(origin):
+            cell = self.grid.get_cell(p)
+            if cell.is_empty():
+                return p
+        return None
+
+    def _random_far_position(self, origin: GridPosition, min_dist: int) -> GridPosition:
+        """
+        Try multiple times to find a position at least min_dist away.
+        """
+        best = origin
+        for _ in range(200):
+            pos = self.grid.random_empty_position()
+            if pos is None:
+                break
+            d = toroidal_manhattan_distance(self.grid, origin, pos)
+            if d >= min_dist:
+                return pos
+            best = pos
+        return best
+
+
+    #agent decision policies
+    def _choose_action_dek(self) -> AgentAction:
+        """
+        Dek chooses among:move,hunt/fight,rest,carry,pickup,repair.
+        """
+        assert self.dek is not None
+        assert self.thia is not None
+        assert self.adversary is not None
+
+        #if standing on resource cell than pick up
+        cell = self.grid.get_cell(self.dek.position)
+        if cell.cell_type == CellType.RESOURCE:
+            return AgentAction(ActionType.PICKUP)
+
+        #if Thia is adjacent and Dek isn't carrying her yet,start carrying(since she can't move alone)
+        if not self.dek.carrying_thia:
+            if toroidal_manhattan_distance(self.grid, self.dek.position, self.thia.position) <= 1:
+                return AgentAction(ActionType.START_CARRY_THIA, target=self.thia)
+
+        #if adversary is adjacent or same cell than fight
+        dist_adv = toroidal_manhattan_distance(self.grid, self.dek.position, self.adversary.position)
+        if dist_adv <= 1:
+            return AgentAction(ActionType.ATTACK, target=self.adversary)
+
+        #if wildlife nearby than hunt (attack the first adjacent wildlife)
+        target = self._adjacent_wildlife()
+        if target is not None:
+            return AgentAction(ActionType.ATTACK, target=target)
+
+        #If stamina lower than rest
+        if self.dek.stats.stamina <= 10:
+            return AgentAction(ActionType.REST)
+
+        #Move toward adversary(main quest)
+        direction = self._direction_toward(self.dek.position, self.adversary.position)
+        return AgentAction(ActionType.MOVE, direction=direction)
+
+    def _choose_action_thia(self) -> AgentAction:
+        """
+        Thia chooses among:provide knowledge,recon,support combat indirectly.
+        Movement is mostly blocked unless carried/supported.
+        """
+        assert self.thia is not None
+        assert self.dek is not None
+        assert self.adversary is not None
+
+        #If close to adversary,provide combat support
+        if toroidal_manhattan_distance(self.grid, self.thia.position, self.adversary.position) <= 3:
+            return AgentAction(ActionType.NONE) #supports is handled as ahook below
+
+        #(cheap +useful)
+        return AgentAction(ActionType.NONE)
+
+    def _choose_action_father(self) -> AgentAction:
+        """
+        Father patrol if Dek honor low and close,he challenges(attacks).
+        """
+        assert self.father is not None
+        assert self.dek is not None
+
+        if toroidal_manhattan_distance(self.grid, self.father.position, self.dek.position) <= 1 and self.dek.stats.honour < 0:
+            return AgentAction(ActionType.ATTACK, target=self.dek)
+
+        #patrol:move toward Dek if honor is very low,else random
+        if self.dek.stats.honour < -5:
+            d = self._direction_toward(self.father.position, self.dek.position)
+            return AgentAction(ActionType.MOVE, direction=d)
+
+        return AgentAction(ActionType.MOVE, direction=self.rng.choice(list(MoveDirection)))
+
+    def _choose_action_brother(self) -> AgentAction:
+        """
+        Brother patrols and challenges Dek when honor is low.
+        """
+        assert self.brother is not None
+        assert self.dek is not None
+
+        if toroidal_manhattan_distance(self.grid, self.brother.position, self.dek.position) <= 1 and self.dek.stats.honour < -5:
+            return AgentAction(ActionType.ATTACK, target=self.dek)
+
+        return AgentAction(ActionType.MOVE, direction=self.rng.choice(list(MoveDirection)))
+
+    def _choose_action_clan(self, member: ClanMember) -> AgentAction:
+        """
+        Generic clan members patrol randomly.
+        """
+        return AgentAction(ActionType.MOVE, direction=self.rng.choice(list(MoveDirection)))
