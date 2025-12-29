@@ -502,3 +502,82 @@ class SimulationEngine:
         #weather periodic damage
         self.survival.periodic_weather_damage(self.dek, self.weather)
         self.survival.periodic_weather_damage(self.thia, self.weather)
+
+
+#cell entry:hazards + pickup hooks
+    def _on_enter_cell(self, agent: Any) -> None:
+        """
+        Called after a successful movement for hazards + resource pickup.
+        """
+        effects = self.survival.hazards_on_enter(self.grid, agent.position, weather=self.weather)
+        for eff in effects:
+            self.survival.apply_hazard_effect(agent, eff)
+
+        #auto-pickup resources when Dek enters a resource cell
+        if agent is self.dek:
+            cell = self.grid.get_cell(agent.position)
+            if cell.cell_type == CellType.RESOURCE:
+                self.survival.pickup_resources(self.grid, agent.position, self.dek_inventory)
+
+    #grid occupant bookkeeping
+
+    def _move_occupant(self, obj: Any, old: GridPosition, new: GridPosition) -> None:
+        old_cell = self.grid.get_cell(old)
+        new_cell = self.grid.get_cell(new)
+
+        if obj in old_cell.occupants:
+            old_cell.occupants.remove(obj)
+        new_cell.occupants.append(obj)
+
+
+    #utility helpers
+
+
+    def _all_agents(self) -> List[Any]:
+        agents: List[Any] = []
+        if self.dek: agents.append(self.dek)
+        if self.thia: agents.append(self.thia)
+        if self.father: agents.append(self.father)
+        if self.brother: agents.append(self.brother)
+        agents.extend(self.clan_members)
+        agents.append(self.adversary)
+        return agents
+
+    def _find_agent_by_name(self, name: Optional[str]) -> Optional[Any]:
+        if not name:
+            return None
+        for a in self._all_agents():
+            if getattr(a, "name", None) == name:
+                return a
+        return None
+
+    def _adjacent_wildlife(self) -> Optional[WildlifeCreature]:
+        assert self.dek is not None
+        for p in self.grid.neighbours(self.dek.position):
+            cell = self.grid.get_cell(p)
+            for o in cell.occupants:
+                if isinstance(o, WildlifeCreature) and o.is_alive:
+                    return o
+        return None
+
+    def _direction_toward(self, start: GridPosition, goal: GridPosition) -> MoveDirection:
+        """
+        Pick a move direction that reduces toroidal Manhattan distance.
+        """
+        best_dir = MoveDirection.UP
+        best_dist = 10**9
+
+        for d in MoveDirection:
+            dx, dy = 0, 0
+            if d == MoveDirection.UP: dy = -1
+            if d == MoveDirection.DOWN: dy = 1
+            if d == MoveDirection.LEFT: dx = -1
+            if d == MoveDirection.RIGHT: dx = 1
+
+            nxt = self.grid.wrap_position(GridPosition(start.x + dx, start.y + dy))
+            dist = toroidal_manhattan_distance(self.grid, nxt, goal)
+            if dist < best_dist:
+                best_dist = dist
+                best_dir = d
+
+        return best_dir
