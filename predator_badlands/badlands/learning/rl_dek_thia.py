@@ -22,7 +22,7 @@ class TeamMemory:
     """
     Shared memory enabling coordination + emergent behavior.
     risk_map[(x,y)] -> risk score (higher =more dangerous)
-    thia_signal -> last high-level signal chosen by Thia
+    thia_signal -> last high level signal chosen by Thia
     """
     risk_map: Dict[GridPosition, float]
     thia_signal: ThiaSignal = ThiaSignal.NONE
