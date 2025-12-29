@@ -358,3 +358,100 @@ class SimulationEngine:
         Generic clan members patrol randomly.
         """
         return AgentAction(ActionType.MOVE, direction=self.rng.choice(list(MoveDirection)))
+
+
+#apply actions
+    def _apply_action(self, agent: Any, action: AgentAction) -> None:
+        """
+        plays an action and applies:
+        - movement + cell entry hazards
+        - combat resolution
+        - resource pickup
+        - rest /recovery
+        - carrying Thia
+        """
+        if action.action_type == ActionType.NONE:
+            return
+
+        if action.action_type == ActionType.MOVE:
+            if isinstance(agent, (Dek, Father, Brother, ClanMember)):
+                old = agent.position
+                ok = agent.move(self.grid, action.direction or MoveDirection.UP)
+                if ok:
+                    self._move_occupant(agent, old, agent.position)
+                    self._on_enter_cell(agent)
+
+            elif isinstance(agent, Thia):
+                #thia cannot move unless supported; engine doesn’t force moves here.
+                return
+            return
+
+        if action.action_type == ActionType.REST:
+            #recovery (Predator stamina; Synthetic energy)
+            if hasattr(agent, "restore_stamina"):
+                agent.restore_stamina(5)
+            if hasattr(agent, "restore_energy"):
+                agent.restore_energy(5)
+            return
+
+        if action.action_type == ActionType.PICKUP:
+            if agent is self.dek:
+                picked = self.survival.pickup_resources(self.grid, agent.position, self.dek_inventory)
+                #picking up “trophy” could update honor later
+            return
+
+        if action.action_type == ActionType.START_CARRY_THIA:
+            if isinstance(agent, Dek) and isinstance(action.target, Thia):
+                started = agent.start_carrying_thia(action.target)
+                if started:
+                    action.target.set_supported_by(agent.name)
+            return
+
+        if action.action_type == ActionType.STOP_CARRY_THIA:
+            if isinstance(agent, Dek) and agent.carried_thia is not None:
+                agent.carried_thia.clear_support()
+                agent.stop_carrying_thia()
+            return
+
+        if action.action_type == ActionType.REPAIR_THIA:
+            if agent is self.dek and self.thia is not None:
+                self.survival.repair_thia(self.thia, self.dek_inventory)
+            return
+
+        if action.action_type == ActionType.ATTACK:
+            self._resolve_attack(attacker=agent, target=action.target)
+            return
+
+    def _resolve_attack(self, attacker: Any, target: Any) -> None:
+        """
+        Basic combat:
+        -attacker pays stamina cost if it’s a PredatorAgent.attack()
+        -applies damage to target if supported by target.take_damage()
+        - awards honor for hunts and defeating the adversary
+        """
+        if target is None:
+            return
+
+        #indirect Thia support:if Thia is close and functional, add a small bonus
+        bonus = 0
+        if self.thia is not None and self.thia.is_functional:
+            if toroidal_manhattan_distance(self.grid, self.thia.position,
+                                           getattr(target, "position", self.thia.position)) <= 3:
+                support = self.thia.support_combat_indirectly()
+                if support.get("ok"):
+                    bonus = int(support.get("damage_bonus", 0))
+
+        # Predator attacking
+        if hasattr(attacker, "attack"):
+            attacker.attack(target, damage=10 + bonus)
+
+        #Check if wildlife died -> successful hunt
+        if isinstance(target, WildlifeCreature) and not target.is_alive:
+            self.clan.record_successful_hunt(self.dek)
+            #trophy mechanic: Dek “collects trophy”
+            self.dek.collect_trophy(honour_gain=2, stamina_gain=3)
+
+        #boss power is handled inside ultimateAdversary.take_damage
+        if isinstance(target, UltimateAdversary) and not target.is_alive:
+            #victory handled in step() end conditions
+            return
