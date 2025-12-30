@@ -1,56 +1,55 @@
-# Predator-Badlands-Simulation
+# Predator: Badlands Simulation
+#what you need
+Python 3.12 or newer + matplotlib for the plots
 
-A multi-agent reinforcement learning simulation implementing the Predator: Badlands narrative environment. Features toroidal grid navigation, clan honour mechanics, survival systems, and adaptive adversary behaviour.
-
-## Requirements
-
-- Python 3.12+
-- matplotlib (for plotting)
-
-## Installation
-
-```bash
+##bash
 pip install -r requirements.txt
 ```
+##how to run it
+Quick test (just checks everything works):
+bash
+python predator_badlands/run_tests.py
+```
 
-## Running the Simulation
-
-### Full test suite with 20-run experiments (headless, saves plots)
-```bash
+Full experiment with 20 runs - this takes a while but saves plots:
+bash
 python predator_badlands/run_tests.py --all --runs 20 --save-plots outputs/plots
 ```
 
-### Components + single episode + multi-run batch (headless)
-```bash
-python predator_badlands/run_tests.py --runs 20 --save-plots outputs/plots
-```
-
-### Comparison experiment only (with/without learning, headless)
-```bash
-python predator_badlands/run_tests.py --compare --runs 20 --save-plots outputs/plots
-```
-
-### Show plots interactively (GUI mode)
-```bash
+If you want to see plots pop up (GUI):
+bash
 python predator_badlands/run_tests.py --all --plots
 ```
 
-## Project Structure
+Comparison mode (with vs without learning):
+##bash
+python predator_badlands/run_tests.py --compare --runs 20 --save-plots outputs/plots
+```
 
-- `badlands/grid.py` - Toroidal grid with wraparound and cell types
-- `badlands/agents/` - Predator, Synthetic, and Adversary agents
-- `badlands/mechanics/` - Honour, clan, survival, and resource systems
-- `badlands/learning/` - Q-learning and multi-agent coordination
-- `badlands/simulation/` - Simulation engines and experiment runners
-- `badlands/procedural/` - Runtime hazard and pattern generation
+## what's inside
+The main bits:
+* `badlands/grid.py`the toroidal grid (wraps at edges like a torus)
+* `badlands/agents/` all the agent types (Predators, Thia, wildlife, boss)
+* `badlands/mechanics/` honour system, clan trials, survival/resource mechanics
+* `badlands/learning/` qlearning implementation for Dek+Thia coordination
+* `badlands/simulation/` the actual simulation loop and experiment runner
+* `badlands/procedural/` runtime generation of hazards and changing patterns
 
-## Features
+##key features
+The grid is 20x20 and wraps around (toroidal agents can walk off one edge and appear on the opposite side.
 
-- **Toroidal 20×20 grid** with wraparound edges
-- **Agent types**: Predators (Dek, Father, Brother, clan), Synthetics (Thia), Wildlife, Ultimate Adversary
-- **Clan honour system** with trials, challenges, and reputation tracking
-- **Survival mechanics**: stamina/energy depletion, traps, weather hazards, rare resources
-- **Online Q-learning**: Dek and Thia adapt strategies in real-time
-- **Adversary adaptation**: Boss learns to counter repeated player strategies
-- **Procedural generation**: Dynamic hazards and evolving patterns at runtime
-- **Statistical evaluation**: 20+ run experiments with survival/honour metrics and plots
+Agent types:
+-Dek (protagonist Predator) 
+-Father, Brother, and other clan members who can challenge Dek
+-Thia (damaged synthetic - can't move on her own, provides knowledge/recon)
+-Wildlife creatures that attack or degrade resources
+-Ultimate Adversary (the boss)
+
+Clan honor mechanicsDek gains/loses honor through hunts, trials, and following the Yautja code. Low honour = challenges from Father/Brother.
+Survival stuff: movement and combat cost stamina, weather affects costs, traps do damage, resources are rare (medkits, energy cells, Thia repair parts).
+The learning bit: Dek and Thia use Qlearning to adapt strategies. They share a "risk map" so Thia's recon helps Dek avoid danger. The adversary also adapts 
+- if Dek keeps approaching from the same direction or rests too much, the boss counters it.
+
+Procedural generation: traps spawn/decay during runtime, weather changes randomly, adversary patrol patterns shift every 25 steps.
+
+
