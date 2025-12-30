@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Optional
+import os
 import statistics as stats
+import matplotlib
 import matplotlib.pyplot as plt
 
 from badlands.config import SimulationConfig
@@ -45,9 +47,15 @@ def average_honour_curve(traces: List[EpisodeTrace]) -> List[float]:
     return curve
 
 
-def plot_results(traces: List[EpisodeTrace], title_prefix: str) -> None:
+def plot_results(traces: List[EpisodeTrace], title_prefix: str, save_dir: Optional[str] = None, show: bool = True) -> None:
     summary = summarise(traces)
     curve = average_honour_curve(traces)
+
+    if not show:
+        matplotlib.use("Agg", force=True)
+
+    if save_dir:
+        os.makedirs(save_dir, exist_ok=True)
 
     #survival histogram
     plt.figure()
@@ -55,7 +63,11 @@ def plot_results(traces: List[EpisodeTrace], title_prefix: str) -> None:
     plt.xlabel("Survival steps")
     plt.ylabel("Frequency")
     plt.title(f"{title_prefix} Survival (mean={summary.mean_survival:.1f})")
-    plt.show()
+    if save_dir:
+        plt.savefig(os.path.join(save_dir, f"{title_prefix.replace(' ', '_')}_survival.png"), bbox_inches="tight")
+    if show:
+        plt.show()
+    plt.close()
 
     #honour curve
     plt.figure()
@@ -63,7 +75,11 @@ def plot_results(traces: List[EpisodeTrace], title_prefix: str) -> None:
     plt.xlabel("Step")
     plt.ylabel("Average honour")
     plt.title(f"{title_prefix} Honour progression")
-    plt.show()
+    if save_dir:
+        plt.savefig(os.path.join(save_dir, f"{title_prefix.replace(' ', '_')}_honour.png"), bbox_inches="tight")
+    if show:
+        plt.show()
+    plt.close()
 
     #defeat rate bar
     plt.figure()
@@ -71,13 +87,16 @@ def plot_results(traces: List[EpisodeTrace], title_prefix: str) -> None:
     plt.ylim(0, 1)
     plt.ylabel("Rate")
     plt.title(f"{title_prefix} Adversary defeat rate = {summary.defeat_rate:.2f}")
-    plt.show()
+    if save_dir:
+        plt.savefig(os.path.join(save_dir, f"{title_prefix.replace(' ', '_')}_defeat_rate.png"), bbox_inches="tight")
+    if show:
+        plt.show()
+    plt.close()
 
 
-def run_configuration(cfg: SimulationConfig, runs: int = 20, title: str = "Config") -> Tuple[List[EpisodeTrace], SummaryStats]:
+def run_configuration(cfg: SimulationConfig, runs: int = 20, title: str = "Config", save_dir: Optional[str] = None, show_plots: bool = True) -> Tuple[List[EpisodeTrace], SummaryStats]:
     traces: List[EpisodeTrace] = []
     for i in range(runs):
-        # vary seed per run for robustness
         cfg.random_seed = (cfg.random_seed or 0) + i
         engine = SimulationEngine(cfg)
         trace = engine.run_episode()
@@ -89,6 +108,6 @@ def run_configuration(cfg: SimulationConfig, runs: int = 20, title: str = "Confi
     print(f"  honour:   mean={summary.mean_honour:.2f}, stdev={summary.stdev_honour:.2f}")
     print(f"  defeat rate: {summary.defeat_rate:.2f}")
 
-    plot_results(traces, title_prefix=title)
+    plot_results(traces, title_prefix=title, save_dir=save_dir, show=show_plots)
     return traces, summary
 

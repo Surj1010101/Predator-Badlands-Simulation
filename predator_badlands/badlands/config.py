@@ -23,7 +23,7 @@ class SimulationConfig:
     epsilon_decay: float = 0.999
     epsilon_min: float = 0.05
 
-    #Procedural generation settings
+    # Procedural generation settings
     enable_dynamic_world: bool = False
     enable_adversary_adaptation: bool = False
     trap_spawn_prob: float = 0.03
