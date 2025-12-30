@@ -1,0 +1,14 @@
+# Predator-Badlands Simulation Dependencies
+# Python 3.12+ required
+
+# Plotting and visualization
+matplotlib>=3.8.0
+
+# All other dependencies
+# - dataclasses
+# - enum
+# - typing
+# - random
+# - statistics
+# - argparse
+
