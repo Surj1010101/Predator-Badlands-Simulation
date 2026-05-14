@@ -1,3 +1,6 @@
+
+This readme file was refactor by me and ai 
+
 # Predator: Badlands Simulation
 #what you need
 Python 3.12 or newer + matplotlib for the plots
